@@ -1,0 +1,114 @@
+-- LocalScript para StarterGui
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local LocalPlayer = Players.LocalPlayer
+
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "WalkSpeedTimer"
+screenGui.Parent = LocalPlayer.PlayerGui
+
+local frame = Instance.new("Frame")
+frame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+frame.BackgroundTransparency = 0.3
+frame.Size = UDim2.new(0, 300, 0, 80)
+frame.Position = UDim2.new(0, 10, 0, 50)
+frame.Parent = screenGui
+
+local title = Instance.new("TextLabel")
+title.Text = "Alex Speeds"
+title.Font = Enum.Font.SourceSansBold
+title.TextSize = 28
+title.TextColor3 = Color3.new(1, 1, 1)
+title.BackgroundTransparency = 1
+title.Size = UDim2.new(1, 0, 0, 32)
+title.Position = UDim2.new(0, 0, 0, 0)
+title.Parent = frame
+
+local playerLabels = {}
+local overSpeed = {}
+local isVisible = true
+
+-- Función para actualizar la visibilidad del cuadro
+local function toggleVisibility()
+    isVisible = not isVisible
+    frame.Visible = isVisible
+end
+
+-- Ocultar/mostrar con F1
+UserInputService.InputBegan:Connect(function(input, processed)
+    if not processed and input.KeyCode == Enum.KeyCode.F1 then
+        toggleVisibility()
+    end
+end)
+
+-- Limpia los labels de jugadores que ya no están
+local function cleanUpLabels(currentPlayers)
+    for playerName, label in pairs(playerLabels) do
+        local stillHere = false
+        for _, player in ipairs(currentPlayers) do
+            if player.Name == playerName then
+                stillHere = true
+                break
+            end
+        end
+        if not stillHere then
+            label:Destroy()
+            playerLabels[playerName] = nil
+            overSpeed[playerName] = nil
+        end
+    end
+end
+
+RunService.RenderStepped:Connect(function()
+    local players = Players:GetPlayers()
+    cleanUpLabels(players)
+    -- Reajusta el tamaño según jugadores (mínimo título)
+    local numPlayers = #players
+    local minHeight = 46
+    local extraHeight = (numPlayers > 0) and (numPlayers * 26 + 10) or 0
+    local newHeight = minHeight + extraHeight
+    frame.Size = UDim2.new(0, 300, 0, newHeight)
+
+    local y = 36
+    for _, player in ipairs(players) do
+        if player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+            local root = player.Character:FindFirstChild("HumanoidRootPart")
+            local speed = (root.Velocity * Vector3.new(1,0,1)).Magnitude
+            local label = playerLabels[player.Name]
+            if not label then
+                label = Instance.new("TextLabel", frame)
+                label.BackgroundTransparency = 1
+                label.Font = Enum.Font.SourceSans
+                label.TextSize = 22
+                label.Size = UDim2.new(1, 0, 0, 24)
+                playerLabels[player.Name] = label
+            end
+            label.Position = UDim2.new(0, 8, 0, y)
+            y = y + 26
+            label.Text = string.format("%s: %.2f", player.Name, speed)
+
+            -- Color rojo solo si speed > 26.00
+            if speed > 26.00 then
+                if not overSpeed[player.Name] then
+                    overSpeed[player.Name] = tick()
+                    label.TextColor3 = Color3.new(1, 0, 0)
+                elseif tick() - overSpeed[player.Name] < 2 then
+                    label.TextColor3 = Color3.new(1, 0, 0)
+                else
+                    label.TextColor3 = Color3.new(1, 1, 1)
+                    overSpeed[player.Name] = nil
+                end
+            else
+                label.TextColor3 = Color3.new(1, 1, 1)
+                overSpeed[player.Name] = nil
+            end
+        elseif playerLabels[player.Name] then
+            -- Si no tiene character quitar label
+            playerLabels[player.Name]:Destroy()
+            playerLabels[player.Name] = nil
+            overSpeed[player.Name] = nil
+        end
+    end
+end)
